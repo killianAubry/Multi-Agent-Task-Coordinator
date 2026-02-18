@@ -1,5 +1,3 @@
-import React from 'react' 
-
 const divider = () => {
   return (
     <div className="flex w-full">

@@ -39,7 +39,8 @@ def create_assignment(description: str, tasks_data: list):
         "total_tasks": len(task_ids),
         "completed_tasks": 0,
         "failed_tasks": 0,
-        "progress": 0
+        "progress": 0,
+        "organized_output": None
     }
     
     return ASSIGNMENT
@@ -92,6 +93,12 @@ def update_assignment_progress():
     elif any(t["status"] == "running" for t in tasks):
         ASSIGNMENT["status"] = "in_progress"
 
+def set_organized_output(organized: dict):
+    """Store the organized output in the assignment"""
+    global ASSIGNMENT
+    if ASSIGNMENT:
+        ASSIGNMENT["organized_output"] = organized
+
 def get_task(task_id):
     return TASKS.get(task_id)
 
@@ -116,33 +123,13 @@ def get_assignment_tasks():
     return sorted(tasks, key=lambda x: x.get("order", 0))
 
 def get_assignment_results():
-    """Get formatted results from completed assignment"""
+    """Get organized results from completed assignment"""
     if not ASSIGNMENT:
         return {"error": "No assignment found"}
-    
-    from agent import AGENTS
-    tasks = []
-    for task_id in ASSIGNMENT["task_ids"]:
-        task = TASKS[task_id].copy()
-        task["agent_name"] = AGENTS[task["agent"]]["name"]
-        tasks.append(task)
-    
-    # Sort by order
-    tasks = sorted(tasks, key=lambda x: x.get("order", 0))
-    
-    # Format results
-    results = []
-    for task in tasks:
-        results.append({
-            "title": f"{task['agent_name']}: {task['description']}",
-            "content": task.get("output", "No output available"),
-            "status": task["status"],
-            "error": task.get("error")
-        })
     
     return {
         "assignment_id": ASSIGNMENT["id"],
         "description": ASSIGNMENT["description"],
         "status": ASSIGNMENT["status"],
-        "results": results
+        "organized_output": ASSIGNMENT.get("organized_output")
     }

@@ -6,7 +6,9 @@ import Card from './Card/Card.tsx'
 import Input from './Input/Input.tsx'
 import Timeline from './Timeline/Timeline.tsx'
 import Table from './Table/Table.tsx'
-import Results from './Results/Results.tsx'
+import AgentResponses from './AgentResponses/AgentResponses.tsx'
+import CodeFiles from './CodeFiles/CodeFiles.tsx'
+import Instructions from './Instructions/Instructions.tsx'
 
 const API_URL = 'http://localhost:8000'
 
@@ -30,24 +32,40 @@ interface Task {
   error?: string
 }
 
-interface Result {
-  title: string
+interface AgentResponse {
+  agent: string
+  summary: string
+}
+
+interface CodeFile {
+  filename: string
+  language: string
   content: string
-  status: string
-  error?: string
+}
+
+interface Instruction {
+  step: number
+  title: string
+  description: string
+}
+
+interface OrganizedOutput {
+  agent_responses: AgentResponse[]
+  code_files: CodeFile[]
+  instructions: Instruction[]
 }
 
 const App = () => {
   const [showDashboard, setShowDashboard] = useState(false)
   const [assignment, setAssignment] = useState<Assignment | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
-  const [results, setResults] = useState<Result[]>([])
+  const [organizedOutput, setOrganizedOutput] = useState<OrganizedOutput | null>(null)
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (input: string) => {
     setLoading(true)
+    setOrganizedOutput(null) // Reset previous results
     try {
-      // Create assignment
       const response = await fetch(`${API_URL}/assignment`, {
         method: 'POST',
         headers: {
@@ -60,7 +78,6 @@ const App = () => {
       setAssignment(data)
       setShowDashboard(true)
       
-      // Start polling for updates
       startPolling()
     } catch (error) {
       console.error('Error creating assignment:', error)
@@ -72,30 +89,31 @@ const App = () => {
   const startPolling = () => {
     const interval = setInterval(async () => {
       try {
-        // Fetch assignment status
         const assignmentRes = await fetch(`${API_URL}/assignment`)
         const assignmentData = await assignmentRes.json()
+        console.log('Assignment status:', assignmentData)
         setAssignment(assignmentData)
         
-        // Fetch tasks
         const tasksRes = await fetch(`${API_URL}/assignment/tasks`)
         const tasksData = await tasksRes.json()
+        console.log('Tasks:', tasksData)
         setTasks(tasksData)
         
-        // Fetch results if assignment is complete
         if (assignmentData.status === 'complete' || 
             assignmentData.status === 'completed_with_errors') {
+          console.log('Assignment complete, fetching results...')
           const resultsRes = await fetch(`${API_URL}/assignment/results`)
           const resultsData = await resultsRes.json()
-          setResults(resultsData.results || [])
+          console.log('Results data:', resultsData)
+          console.log('Organized output:', resultsData.organized_output)
+          setOrganizedOutput(resultsData.organized_output)
           clearInterval(interval)
         }
       } catch (error) {
         console.error('Error polling updates:', error)
       }
-    }, 2000) // Poll every 2 seconds
+    }, 2000)
 
-    // Cleanup on unmount
     return () => clearInterval(interval)
   }
 
@@ -136,12 +154,18 @@ const App = () => {
                 </div>
               </div>
 
-              {/* Results Section */}
-              {results.length > 0 && (
-                <Results 
-                  results={results} 
-                  assignmentDescription={assignment?.description || ''} 
-                />
+              {/* Organized Results - Three Sections */}
+              {organizedOutput && (
+                <div className="space-y-8">
+                  {/* Section 1: Agent Responses */}
+                  <AgentResponses responses={organizedOutput.agent_responses} />
+                  
+                  {/* Section 2: Code Files */}
+                  <CodeFiles files={organizedOutput.code_files} />
+                  
+                  {/* Section 3: Instructions */}
+                  <Instructions instructions={organizedOutput.instructions} />
+                </div>
               )}
             </div>
           </div>
